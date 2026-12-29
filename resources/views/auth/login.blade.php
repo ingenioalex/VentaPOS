@@ -5,11 +5,23 @@
 @section('contenido')
 <section style="padding:3rem 0">
     <div class="container" style="max-width:400px">
-        <h1 style="text-align:center;margin-bottom:1.5rem">Acceso VentaPOS</h1>
+        <h1 style="text-align:center;margin-bottom:1.5rem">Acceso VentasÁgil</h1>
         @if($empresa ?? null)
         <p style="text-align:center;color:#64748b;font-size:.9rem;margin-bottom:1rem">
             Empresa: <strong>{{ $empresa->nombre }}</strong>
         </p>
+        @endif
+        @if($modoBloqueo ?? false)
+        <div style="background:#fff7ed;border:1px solid #fdba74;color:#92400e;padding:.85rem 1rem;border-radius:.5rem;margin-bottom:1rem;font-size:.88rem;line-height:1.45">
+            <strong>Modo bloqueo.</strong>
+            @if($nombreBloqueo)
+            {{ $nombreBloqueo }}, su turno sigue abierto
+            @else
+            Su turno sigue abierto
+            @endif
+            (otra pestaña, cierre del navegador o inactividad).
+            Ingrese su <strong>contraseña</strong> para desbloquear y continuar en el POS.
+        </div>
         @endif
         @if($errors->any())
             <div class="alert alert-error">{{ $errors->first() }}</div>
@@ -40,10 +52,12 @@
             <label style="display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;font-size:.9rem">
                 <input type="checkbox" name="recordar"> Recordarme
             </label>
-            <button type="submit" class="btn btn-primary" style="width:100%">Ingresar</button>
+            <button type="submit" class="btn btn-primary" style="width:100%">
+                {{ ($modoBloqueo ?? false) ? 'Desbloquear e ingresar' : 'Ingresar' }}
+            </button>
         </form>
-        <p style="text-align:center;margin-top:1rem;font-size:.85rem">
-            <a href="{{ route('admin.login') }}" style="color:#64748b">Acceso super admin →</a>
+        <p style="text-align:center;margin-top:1rem;font-size:.85rem;color:#64748b">
+            <a href="{{ route('inicio') }}" style="color:#0f766e">← Volver al inicio</a>
         </p>
     </div>
 </section>

@@ -4,7 +4,10 @@
 
 @section('contenido')
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
-    <h1>Inventario</h1>
+    <div>
+        <h1 style="margin:0">Inventario</h1>
+        <p class="dyn-lead">Arriba está el stock de ahora. La tabla lista los movimientos entre las fechas del filtro.</p>
+    </div>
     <div>
         <a href="{{ route('inventario.exportar') }}" class="btn" style="background:#64748b;color:#fff;margin-right:.35rem">CSV stock</a>
         <a href="{{ route('inventario.exportar-excel') }}" class="btn" style="background:#0f766e;color:#fff;margin-right:.35rem">Excel stock</a>
@@ -67,6 +70,7 @@
             <tr>
                 <th>Fecha</th><th>Producto</th><th>Tipo</th><th>Cant.</th>
                 <th>Stock ant.</th><th>Stock nuevo</th><th>Usuario</th><th>Referencia</th>
+                <th class="inv-col-acciones">Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -92,9 +96,20 @@
                 <td>{{ $m->stock_nuevo }}</td>
                 <td>{{ $m->usuario?->nombre ?? '—' }}</td>
                 <td>{{ $m->referencia ?? '—' }}</td>
+                <td class="inv-col-acciones">
+                    @if($m->producto_id)
+                    @include('app.inventario._acciones-movimiento', [
+                        'productoId' => $m->producto_id,
+                        'simbolos' => true,
+                        'mostrarKardex' => true,
+                    ])
+                    @else
+                    —
+                    @endif
+                </td>
             </tr>
             @empty
-            <tr><td colspan="8" style="color:#64748b">Sin movimientos en el período.</td></tr>
+            <tr><td colspan="9" style="color:#64748b">Sin movimientos en el período.</td></tr>
             @endforelse
         </tbody>
     </table>

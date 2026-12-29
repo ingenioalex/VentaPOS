@@ -128,7 +128,11 @@ class Comprobante extends Model
 
     public function textoQrSunat(): ?string
     {
-        if (! $this->esComprobanteElectronico() || ! $this->empresa?->ruc || ! $this->sunat_hash) {
+        if (! in_array($this->tipo_documento, ['boleta', 'factura'], true)) {
+            return null;
+        }
+
+        if (! $this->empresa?->ruc || ! $this->sunat_hash) {
             return null;
         }
 

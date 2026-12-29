@@ -9,7 +9,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
             <div>
                 <p class="font-semibold text-gray-900">Meses a mostrar</p>
-                <p class="text-sm text-gray-500">Marca los meses. La tabla y el Excel o WhatsApp usan solo esas cuotas.</p>
+                <p class="text-sm text-gray-500">Marca los meses. La tabla y el Excel o WhatsApp usan solo esas cuotas. Arriba va quien pagó más cuotas.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-sm">
                 <span id="meses-elegidos" class="px-2 py-1 rounded-full bg-purple-100 text-purple-800 font-semibold"></span>
@@ -63,7 +63,7 @@
         </thead>
         <tbody class="divide-y">
             @forelse($filas as $fila)
-                <tr class="hover:bg-gray-50 fila-promo" data-fila>
+                <tr class="hover:bg-gray-50 fila-promo" data-fila data-nombre="{{ mb_strtolower(trim($fila['promocion']->apellido_paterno.' '.$fila['promocion']->apellido_materno.' '.$fila['promocion']->nombre)) }}">
                     <td class="px-4 py-3 sticky left-0 bg-white">
                         <a href="{{ route('seccionk.admin.promociones.show', $fila['promocion']) }}" class="font-semibold text-purple-700 hover:text-purple-900">
                             {{ $fila['promocion']->nombreCompleto() }}
@@ -168,13 +168,34 @@ function actualizarTabla() {
         if (total) {
             total.innerHTML = pagadas + '/' + elegidos.length + '<div class="text-xs text-green-700">S/ ' + recaudado.toFixed(2) + '</div>';
         }
+        fila.dataset.pagadas = String(pagadas);
         granTotal += recaudado;
     });
+
+    ordenarPorCuotasPagadas();
 
     const pie = document.getElementById('total-general');
     if (pie) {
         pie.textContent = 'S/ ' + granTotal.toFixed(2);
     }
+}
+
+function ordenarPorCuotasPagadas() {
+    const cuerpo = document.querySelector('#tabla-resumen tbody');
+    if (!cuerpo) {
+        return;
+    }
+    const filas = Array.from(cuerpo.querySelectorAll('tr.fila-promo'));
+    filas.sort(function (a, b) {
+        const pagadas = Number(b.dataset.pagadas || 0) - Number(a.dataset.pagadas || 0);
+        if (pagadas !== 0) {
+            return pagadas;
+        }
+        return String(a.dataset.nombre || '').localeCompare(String(b.dataset.nombre || ''), 'es');
+    });
+    filas.forEach(function (fila) {
+        cuerpo.appendChild(fila);
+    });
 }
 
 function marcarMeses(marcar) {

@@ -142,6 +142,8 @@ class AdminDashboardController extends Controller
                 ->with('error', 'Selecciona al menos un mes para exportar.');
         }
 
+        $filas = $this->ordenarFilasPorCuotasPagadas($filas, $cuotas);
+
         $params = [
             'formato' => 'descargar',
             'orden' => $orden,
@@ -485,6 +487,25 @@ class AdminDashboardController extends Controller
             ];
         });
 
+        $filas = $this->ordenarFilasPorCuotasPagadas($filas, $cuotas);
+
         return compact('cuotas', 'filas', 'totalesMes');
+    }
+
+    private function ordenarFilasPorCuotasPagadas($filas, $cuotas)
+    {
+        return $filas->sort(function (array $a, array $b) use ($cuotas) {
+            $pagadasA = $cuotas->filter(fn ($cuota) => $a['celdas'][$cuota->id]['pago'] ?? false)->count();
+            $pagadasB = $cuotas->filter(fn ($cuota) => $b['celdas'][$cuota->id]['pago'] ?? false)->count();
+
+            if ($pagadasA !== $pagadasB) {
+                return $pagadasB <=> $pagadasA;
+            }
+
+            $nombreA = mb_strtolower(trim($a['promocion']->apellido_paterno.' '.$a['promocion']->apellido_materno.' '.$a['promocion']->nombre));
+            $nombreB = mb_strtolower(trim($b['promocion']->apellido_paterno.' '.$b['promocion']->apellido_materno.' '.$b['promocion']->nombre));
+
+            return $nombreA <=> $nombreB;
+        })->values();
     }
 }

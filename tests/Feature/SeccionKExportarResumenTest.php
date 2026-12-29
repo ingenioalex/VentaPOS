@@ -88,6 +88,41 @@ class SeccionKExportarResumenTest extends TestCase
         $respuesta->assertSee('Juan García Pérez');
     }
 
+    public function test_el_resumen_ordena_primero_a_quien_pago_mas_cuotas(): void
+    {
+        $admin = $this->admin();
+        [$octubre, $noviembre] = $this->cuotasYPromociones();
+        $juan = SeccionKPromocion::where('dni', '12345678')->firstOrFail();
+
+        SeccionKParticipacion::create([
+            'promocion_id' => $juan->id,
+            'evento_id' => $noviembre->id,
+            'participo' => true,
+            'pago' => true,
+            'monto_aportado' => 50,
+            'fecha_pago' => '2026-11-06',
+        ]);
+
+        $html = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.resumen.cuotas'))
+            ->assertOk()
+            ->assertSee('Arriba va quien pagó más cuotas.')
+            ->getContent();
+
+        $this->assertTrue(strpos($html, 'Juan García Pérez') < strpos($html, 'Ana López Díaz'));
+
+        $whatsapp = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.resumen.cuotas.exportar', [
+                'formato' => 'whatsapp',
+                'orden' => 'promocion',
+                'meses' => [$octubre->id, $noviembre->id],
+            ]))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertTrue(strpos($whatsapp, 'Juan García Pérez') < strpos($whatsapp, 'Ana López Díaz'));
+    }
+
     public function test_exportar_sin_meses_redirige_con_error(): void
     {
         $admin = $this->admin();

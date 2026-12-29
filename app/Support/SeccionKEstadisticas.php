@@ -47,7 +47,9 @@ class SeccionKEstadisticas
     {
         SeccionKEsquema::asegurarDeclaraciones();
 
-        $eventos = SeccionKEvento::eventos()->activos()->orderByDesc('fecha')->orderByDesc('id')->get();
+        $eventos = SeccionKEventoPrioridad::ordenar(
+            SeccionKEvento::eventos()->activos()->get()
+        );
         if ($eventos->isEmpty()) {
             return collect();
         }
@@ -148,7 +150,12 @@ class SeccionKEstadisticas
                 'transaccion' => $part?->numero_transaccion,
                 'observaciones' => $part?->observaciones,
             ];
-        });
+        })->sortBy(function (array $fila) {
+            $promo = $fila['promocion'];
+            $grupo = $fila['participo'] ? '0' : '1';
+
+            return $grupo.'|'.$promo->apellido_paterno.'|'.$promo->apellido_materno.'|'.$promo->nombre;
+        })->values();
 
         $participantes = $filas->where('participo', true);
         $aportantes = $filas->where('pago', true);

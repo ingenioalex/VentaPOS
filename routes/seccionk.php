@@ -76,4 +76,6 @@ Route::middleware('seccionk.auth')->prefix('admin')->name('admin.')->group(funct
         ->name('eventos.cerrar');
     Route::post('eventos/{evento}/edicion', [AdminEventoController::class, 'edicion'])
         ->name('eventos.edicion');
+    Route::post('eventos/{evento}/prioridad', [AdminEventoController::class, 'prioridad'])
+        ->name('eventos.prioridad');
 });

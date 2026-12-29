@@ -21,13 +21,21 @@
         <i class="fas fa-plus mr-2"></i>Nuevo Evento
     </a>
 </div>
+<p class="text-sm text-gray-500 mb-4">
+    La estrella prioriza el evento y lo deja al inicio de la lista. No cambia los aportes registrados.
+</p>
 
 <div class="space-y-3 lg:hidden">
     @forelse($eventos as $evento)
-        <div class="bg-white rounded-xl shadow p-4">
+        <div class="bg-white rounded-xl shadow p-4 {{ $evento->estaPriorizado() ? 'border-l-4 border-amber-400' : '' }}">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="font-semibold text-gray-900 break-words">{{ $evento->nombre }}</p>
+                    <p class="font-semibold text-gray-900 break-words">
+                        @if($evento->estaPriorizado())
+                            <i class="fas fa-star text-amber-500 mr-1"></i>
+                        @endif
+                        {{ $evento->nombre }}
+                    </p>
                     <p class="text-sm text-gray-500">{{ $evento->fecha->format('d/m/Y') }}</p>
                 </div>
                 @if($evento->tipo === 'cuota_mensual')
@@ -56,6 +64,7 @@
                 </div>
             </div>
             <div class="flex flex-wrap gap-3 mt-3 text-sm">
+                @include('seccionk.admin.partials.evento-prioridad', ['evento' => $evento, 'conTexto' => true])
                 <a href="{{ route('seccionk.admin.eventos.detalle', $evento) }}" class="text-green-700 font-semibold">Detalle</a>
                 <a href="{{ route('seccionk.admin.eventos.participantes', $evento) }}" class="text-purple-700 font-semibold">Participantes</a>
                 <a href="{{ route('seccionk.admin.eventos.edit', $evento) }}" class="text-blue-700 font-semibold">Editar</a>
@@ -102,10 +111,15 @@
         </thead>
         <tbody class="divide-y divide-gray-200">
             @forelse($eventos as $evento)
-            <tr class="hover:bg-gray-50">
+            <tr class="hover:bg-gray-50 {{ $evento->estaPriorizado() ? 'bg-amber-50/70' : '' }}">
                 <td class="px-6 py-4 whitespace-nowrap">{{ $evento->fecha->format('d/m/Y') }}</td>
                 <td class="px-6 py-4">
-                    <div class="font-semibold">{{ $evento->nombre }}</div>
+                    <div class="font-semibold">
+                        @if($evento->estaPriorizado())
+                            <i class="fas fa-star text-amber-500 mr-1"></i>
+                        @endif
+                        {{ $evento->nombre }}
+                    </div>
                     @if($evento->mes_cuota)
                         <div class="text-xs text-gray-500">{{ $evento->mes_cuota }}</div>
                     @endif
@@ -143,6 +157,7 @@
                     @endif
                 </td>
                 <td class="px-6 py-4 text-center space-x-3">
+                    @include('seccionk.admin.partials.evento-prioridad', ['evento' => $evento])
                     <button
                         type="button"
                         class="text-amber-600 hover:text-amber-800"

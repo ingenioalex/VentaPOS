@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SeccionKEventoPrioridad;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -39,6 +40,11 @@ class SeccionKEvento extends Model
     public function edicion(): HasOne
     {
         return $this->hasOne(SeccionKEventoEdicion::class, 'evento_id');
+    }
+
+    public function estaPriorizado(): bool
+    {
+        return SeccionKEventoPrioridad::estaPriorizado((int) $this->id);
     }
 
     public function fechaYaPaso(): bool

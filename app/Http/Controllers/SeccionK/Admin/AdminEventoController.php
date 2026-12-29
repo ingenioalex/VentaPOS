@@ -11,8 +11,10 @@ use App\Models\SeccionKParticipacion;
 use App\Models\SeccionKPromocion;
 use App\Support\SeccionKEsquema;
 use App\Support\SeccionKEstadisticas;
+use App\Support\SeccionKEventoPrioridad;
 use App\Support\SeccionKExport;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -38,7 +40,18 @@ class AdminEventoController extends Controller
             $query->where('activo', true);
         }
 
-        $eventos = $query->with(['declaracion', 'edicion'])->orderBy('fecha', 'desc')->paginate(20);
+        $coleccion = SeccionKEventoPrioridad::ordenar(
+            $query->with(['declaracion', 'edicion'])->get()
+        );
+        $porPagina = 20;
+        $pagina = max(1, (int) $request->input('page', 1));
+        $eventos = new LengthAwarePaginator(
+            $coleccion->forPage($pagina, $porPagina)->values(),
+            $coleccion->count(),
+            $porPagina,
+            $pagina,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
         $resumenPorEvento = SeccionKEstadisticas::resumenPorEventos(collect($eventos->items()));
 
         return view('seccionk.admin.eventos.index', compact('eventos', 'resumenPorEvento'));
@@ -312,6 +325,24 @@ class AdminEventoController extends Controller
         }
 
         return null;
+    }
+
+    public function prioridad(Request $request, SeccionKEvento $evento)
+    {
+        $request->validate([
+            'priorizado' => 'required|boolean',
+        ]);
+
+        $priorizado = $request->boolean('priorizado');
+        SeccionKEventoPrioridad::marcar($evento, $priorizado);
+
+        $mensaje = $priorizado
+            ? 'Evento priorizado. Queda al inicio de la lista.'
+            : 'Se quitó la prioridad del evento.';
+
+        return redirect()
+            ->route('seccionk.admin.eventos.index', $request->only(['tipo', 'mostrar_inactivos', 'page']))
+            ->with('success', $mensaje);
     }
 
     public function edicion(Request $request, SeccionKEvento $evento)

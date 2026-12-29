@@ -322,9 +322,14 @@ class AdminDashboardController extends Controller
             });
 
         $eventos = SeccionKEstadisticas::resumenEventos($totalPromociones);
-        $eventos = $orden === 'nombre'
-            ? $eventos->sortBy(fn ($fila) => mb_strtolower($fila['evento']->nombre), SORT_NATURAL)->values()
-            : $eventos->sortBy(fn ($fila) => $fila['evento']->fecha->timestamp)->values();
+        $eventos = $eventos->sortBy(function ($fila) use ($orden) {
+            $prioridad = $fila['evento']->estaPriorizado() ? '0' : '1';
+            $segundo = $orden === 'nombre'
+                ? mb_strtolower($fila['evento']->nombre)
+                : $fila['evento']->fecha->format('Y-m-d');
+
+            return $prioridad.'|'.$segundo;
+        }, SORT_NATURAL)->values();
 
         return [
             'orden' => $orden,

@@ -156,6 +156,12 @@ class SeccionKEstadisticasEventosTest extends TestCase
         $respuesta->assertOk();
         $respuesta->assertSee('Yuri Vargas Lazo');
         $respuesta->assertSee('Ana López Díaz');
+        $respuesta->assertSeeInOrder([
+            'Participaron',
+            'Yuri Vargas Lazo',
+            'Resto de promociones',
+            'Ana López Díaz',
+        ]);
         $respuesta->assertSee('S/ 5.00');
         $respuesta->assertSee('Total del evento');
         $respuesta->assertSee('Cerrar evento y declarar el dinero usado');

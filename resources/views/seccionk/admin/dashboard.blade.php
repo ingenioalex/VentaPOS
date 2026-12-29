@@ -162,7 +162,12 @@
     <div class="space-y-3 md:hidden">
         @forelse($resumenEventos as $fila)
             <a href="{{ route('seccionk.admin.eventos.detalle', $fila['evento']) }}" class="block border rounded-lg p-3">
-                <p class="font-semibold text-gray-900">{{ $fila['evento']->nombre }}</p>
+                <p class="font-semibold text-gray-900">
+                    @if($fila['evento']->estaPriorizado())
+                        <i class="fas fa-star text-amber-500 mr-1"></i>
+                    @endif
+                    {{ $fila['evento']->nombre }}
+                </p>
                 <p class="text-xs text-gray-500">{{ $fila['evento']->fecha->format('d/m/Y') }} · {{ $fila['participantes'] }}/{{ $fila['total_promociones'] }} participaron</p>
                 <p class="text-sm mt-1">
                     Recaudado <span class="font-semibold text-green-700">S/ {{ number_format($fila['recaudado'], 2) }}</span>
@@ -191,6 +196,9 @@
                 @forelse($resumenEventos as $fila)
                     <tr>
                         <td class="py-3 pr-4 font-semibold">
+                            @if($fila['evento']->estaPriorizado())
+                                <i class="fas fa-star text-amber-500 mr-1"></i>
+                            @endif
                             {{ $fila['evento']->nombre }}
                             @if($fila['cerrado'])
                                 <span class="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Cerrado</span>

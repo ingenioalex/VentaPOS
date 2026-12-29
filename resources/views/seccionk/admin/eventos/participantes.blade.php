@@ -15,6 +15,7 @@
             {{ $aportantes }} aportaron ·
             Total recaudado <span class="font-semibold text-green-700">S/ {{ number_format($recaudado, 2) }}</span>
         </p>
+        <p class="text-sm text-gray-500 mt-1">Primero aparecen quienes participaron y después el resto de promociones.</p>
         @include('seccionk.admin.partials.evento-referencia', [
             'evento' => $evento,
             'admin' => true,
@@ -34,8 +35,18 @@
 <form action="{{ route('seccionk.admin.eventos.participantes.store', $evento) }}" method="POST" enctype="multipart/form-data">
     @csrf
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        @php $grupoParticipantes = null; @endphp
         @forelse($promociones as $promo)
-            @php $part = $participaciones->get($promo->id); @endphp
+            @php
+                $part = $participaciones->get($promo->id);
+                $nuevoGrupo = $part?->participo ? 'participaron' : 'resto';
+            @endphp
+            @if($grupoParticipantes !== $nuevoGrupo)
+                @php $grupoParticipantes = $nuevoGrupo; @endphp
+                <p class="xl:col-span-2 text-xs font-semibold uppercase tracking-wide text-slate-500 pt-2">
+                    {{ $grupoParticipantes === 'participaron' ? 'Participaron' : 'Resto de promociones' }}
+                </p>
+            @endif
             <div class="bg-white rounded-xl shadow p-4 space-y-3">
                 <div>
                     <p class="font-semibold text-gray-900 break-words">{{ $promo->nombreCompleto() }}</p>

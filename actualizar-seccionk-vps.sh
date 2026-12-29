@@ -93,9 +93,6 @@ if [ -f "$TMP/actualizar-seccionk-vps.sh" ]; then
 fi
 
 SQL_FILE="$APP/database/sql/seccionk_instalar.sql"
-DECL_SQL="$APP/database/sql/seccionk_declaraciones.sql"
-EDICION_SQL="$APP/database/sql/seccionk_eventos_edicion.sql"
-MOV_SQL="$APP/database/sql/seccionk_movimientos.sql"
 if [ -f "$SQL_FILE" ]; then
     DB_HOST=$(env_get DB_HOST)
     DB_NAME=$(env_get DB_DATABASE)
@@ -107,28 +104,21 @@ if [ -f "$SQL_FILE" ]; then
     export MYSQL_PWD="${DB_PASS:-}"
     TABLA_EXISTE=$(mysql -h"$DB_HOST" -u"$DB_USER" -N -s "$DB_NAME" -e "SHOW TABLES LIKE 'seccionk_promociones'" || true)
     if [ -n "$TABLA_EXISTE" ]; then
-        echo "Tablas seccionk ya existen: no se inserta ni se borra data del VPS"
-        if [ -f "$DECL_SQL" ]; then
-            mysql -h"$DB_HOST" -u"$DB_USER" "$DB_NAME" < "$DECL_SQL"
-            echo "Tabla seccionk_declaraciones verificada (CREATE TABLE IF NOT EXISTS)"
-        fi
-        if [ -f "$EDICION_SQL" ]; then
-            mysql -h"$DB_HOST" -u"$DB_USER" "$DB_NAME" < "$EDICION_SQL"
-            echo "Tabla seccionk_eventos_edicion verificada (CREATE TABLE IF NOT EXISTS)"
-        fi
-        if [ -f "$MOV_SQL" ]; then
-            mysql -h"$DB_HOST" -u"$DB_USER" "$DB_NAME" < "$MOV_SQL"
-            echo "Tabla seccionk_movimientos verificada (CREATE TABLE IF NOT EXISTS)"
-        fi
+        echo "Tablas seccionk ya existen: no se ejecuta SQL ni se cambia el esquema en el VPS"
+        echo "La prioridad de eventos se guarda en storage, no en MySQL"
+        SKIP_SCHEMA=1
     else
         mysql -h"$DB_HOST" -u"$DB_USER" "$DB_NAME" < "$SQL_FILE"
         echo "Tablas seccionk creadas"
+        SKIP_SCHEMA=0
     fi
     unset MYSQL_PWD
 fi
 
 cd "$APP"
-php artisan seccionk:asegurar-esquema || true
+if [ "${SKIP_SCHEMA:-0}" != "1" ]; then
+    php artisan seccionk:asegurar-esquema || true
+fi
 php artisan config:clear || true
 php artisan route:clear || true
 php artisan view:clear || true

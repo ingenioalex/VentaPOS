@@ -67,7 +67,7 @@ class SeccionKEstadisticasEventosTest extends TestCase
         $respuesta = $this->actingAs($admin, 'seccionk')->get(route('seccionk.admin.dashboard'));
 
         $respuesta->assertOk();
-        $respuesta->assertSee('Eventos · recaudado − declarado');
+        $respuesta->assertSee('Eventos · recaudado − utilizado');
         $respuesta->assertSee('S/ 5.00');
         $respuesta->assertSee('Partido de Fútbol');
         $respuesta->assertSee('1/2');
@@ -91,7 +91,7 @@ class SeccionKEstadisticasEventosTest extends TestCase
 
         $respuesta->assertOk();
         $respuesta->assertSee('Recaudado S/ 5.00');
-        $respuesta->assertSee('declarado S/ 4.00');
+        $respuesta->assertSee('utilizado S/ 4.00');
         $respuesta->assertSee('S/ 1.00');
     }
 
@@ -116,7 +116,7 @@ class SeccionKEstadisticasEventosTest extends TestCase
         $this->assertStringContainsString('Asado de confraternidad', $contenido);
         $this->assertTrue(strpos($contenido, 'Partido de Fútbol') < strpos($contenido, 'Asado de confraternidad'));
         $this->assertStringContainsString('Recaudado S/', $contenido);
-        $this->assertStringContainsString('Declarado S/', $contenido);
+        $this->assertStringContainsString('Utilizado S/', $contenido);
         $this->assertStringContainsString('Saldo S/', $contenido);
         $this->assertSame($primero->nombre, 'Partido de Fútbol');
         $this->assertSame($segundo->tipo, 'evento');
@@ -142,7 +142,7 @@ class SeccionKEstadisticasEventosTest extends TestCase
         $texto = $respuesta->viewData('texto');
         $this->assertStringContainsString('ordenados por nombre', $texto);
         $this->assertTrue(strpos($texto, 'Asado de confraternidad') < strpos($texto, 'Partido de Fútbol'));
-        $this->assertStringContainsString('recaudado − declaración', $texto);
+        $this->assertStringContainsString('recaudado − utilizado', $texto);
     }
 
     public function test_el_detalle_del_evento_lista_aportes_y_el_total(): void

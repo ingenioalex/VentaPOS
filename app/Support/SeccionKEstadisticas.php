@@ -69,7 +69,7 @@ class SeccionKEstadisticas
             $rows = $partes->get($evento->id) ?? collect();
             $pagos = $rows->where('pago', true);
             $recaudado = (float) $pagos->sum('monto_aportado');
-            $utilizado = $evento->montoUtilizado();
+            $utilizado = SeccionKMovimientoEvento::utilizadoDelEvento($evento);
 
             return [
                 'evento' => $evento,
@@ -108,7 +108,7 @@ class SeccionKEstadisticas
             $pagos = $rows->where('pago', true);
 
             $recaudado = (float) $pagos->sum('monto_aportado');
-            $utilizado = $evento->montoUtilizado();
+            $utilizado = SeccionKMovimientoEvento::utilizadoDelEvento($evento);
 
             return [
                 $evento->id => [
@@ -161,7 +161,7 @@ class SeccionKEstadisticas
         $aportantes = $filas->where('pago', true);
         $recaudado = (float) $aportantes->sum('monto');
         $evento->loadMissing('declaracion');
-        $utilizado = $evento->montoUtilizado();
+        $utilizado = SeccionKMovimientoEvento::utilizadoDelEvento($evento);
 
         return [
             'evento' => $evento,

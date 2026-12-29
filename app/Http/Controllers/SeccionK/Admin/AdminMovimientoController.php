@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SeccionKEvento;
 use App\Models\SeccionKMovimiento;
 use App\Support\SeccionKEsquema;
+use App\Support\SeccionKMovimientoEvento;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -70,7 +71,7 @@ class AdminMovimientoController extends Controller
             }
         }
 
-        SeccionKMovimiento::create([
+        $movimiento = SeccionKMovimiento::create([
             'tipo' => $tipo,
             'persona' => $persona !== '' ? $persona : null,
             'monto' => $data['monto'],
@@ -79,13 +80,48 @@ class AdminMovimientoController extends Controller
             'prestamo_id' => $prestamoId,
         ]);
 
+        $asignado = false;
+        if ($request->input('volver') === 'detalle' && $request->filled('evento')) {
+            $evento = SeccionKEvento::find($request->integer('evento'));
+            if ($evento && SeccionKMovimientoEvento::sePuedeAsignar($movimiento)) {
+                SeccionKMovimientoEvento::asignar($movimiento, $evento);
+                $asignado = true;
+            }
+        }
+
         $mensaje = match ($tipo) {
             SeccionKMovimiento::TIPO_PRESTAMO => 'Préstamo registrado. Se verá en el dashboard hasta que lo devuelvan.',
             SeccionKMovimiento::TIPO_DEVOLUCION => 'Devolución registrada. Si ya no hay saldo, el préstamo deja de mostrarse en el dashboard.',
-            default => 'Movimiento registrado en el fondo.',
+            default => $asignado
+                ? 'Movimiento registrado. El utilizado y el saldo de este evento ya lo descuentan.'
+                : 'Movimiento registrado en el fondo.',
         };
 
         return redirect($this->destino($request))->with('success', $mensaje);
+    }
+
+    public function asignarEvento(Request $request, SeccionKMovimiento $movimiento)
+    {
+        SeccionKEsquema::asegurarMovimientos();
+
+        $data = $request->validate([
+            'evento' => 'required|integer',
+        ]);
+
+        $evento = SeccionKEvento::find($data['evento']);
+        if (! $evento) {
+            return back()->with('error', 'No se encontró el evento para asignar el movimiento.');
+        }
+
+        if (! SeccionKMovimientoEvento::sePuedeAsignar($movimiento)) {
+            return back()->with('error', 'Solo se pueden asignar ingresos y egresos a un evento.');
+        }
+
+        SeccionKMovimientoEvento::asignar($movimiento, $evento);
+
+        return redirect()
+            ->route('seccionk.admin.eventos.detalle', $evento)
+            ->with('success', 'El movimiento quedó asignado a este evento. El utilizado y el saldo ya lo descuentan.');
     }
 
     private function destino(Request $request): string

@@ -5,7 +5,7 @@
 
 @section('content')
 <p class="text-sm text-gray-600 mb-6">
-    Recaudado es la suma de aportes ya registrados. Utilizado es el gasto declarado al cerrar una cuota o un evento.
+    Recaudado es la suma de aportes ya registrados. Utilizado es el gasto del evento: los egresos asignados mientras está abierto, o el monto declarado al cerrarlo.
     El saldo es recaudado menos utilizado. Cerrar no cambia los pagos de las promociones.
 </p>
 

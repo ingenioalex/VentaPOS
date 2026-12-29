@@ -45,6 +45,7 @@ Route::middleware('seccionk.auth')->prefix('admin')->name('admin.')->group(funct
     Route::get('/declaracion', [AdminDeclaracionController::class, 'index'])->name('declaracion');
     Route::get('/fondo', [AdminMovimientoController::class, 'index'])->name('fondo');
     Route::post('/fondo', [AdminMovimientoController::class, 'store'])->name('fondo.store');
+    Route::post('/fondo/{movimiento}/evento', [AdminMovimientoController::class, 'asignarEvento'])->name('fondo.asignar-evento');
     Route::get('/referencias', [AdminPromocionController::class, 'referencias'])->name('referencias');
     Route::get('/referencias/exportar', [AdminPromocionController::class, 'exportarReferencias'])->name('referencias.exportar');
     

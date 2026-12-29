@@ -363,8 +363,8 @@ class AdminDashboardController extends Controller
         }
         $filas[] = ['TOTAL CUOTAS', '', '', '', number_format($datos['total_cuotas'], 2, '.', ''), '', ''];
         $filas[] = ['', '', '', '', '', '', ''];
-        $filas[] = ['EVENTOS (recaudado − declaración)', '', '', '', '', '', ''];
-        $filas[] = ['Evento', 'Fecha', 'Participantes', 'Aportes', 'Recaudado S/', 'Declarado S/', 'Saldo S/'];
+        $filas[] = ['EVENTOS (recaudado − utilizado)', '', '', '', '', '', ''];
+        $filas[] = ['Evento', 'Fecha', 'Participantes', 'Aportes', 'Recaudado S/', 'Utilizado S/', 'Saldo S/'];
         foreach ($datos['eventos'] as $fila) {
             $filas[] = [
                 $fila['evento']->nombre,
@@ -408,15 +408,15 @@ class AdminDashboardController extends Controller
         }
         $lineas[] = '*Total cuotas: S/ '.number_format($datos['total_cuotas'], 2).'*';
         $lineas[] = '';
-        $lineas[] = '⭐ *EVENTOS (recaudado − declaración)*';
+        $lineas[] = '⭐ *EVENTOS (recaudado − utilizado)*';
         foreach ($datos['eventos'] as $fila) {
             $lineas[] = $fila['evento']->fecha->format('d/m/Y').' · *'.$fila['evento']->nombre.'*';
             $lineas[] = $fila['participantes'].'/'.$fila['total_promociones'].' participaron · Recaudado S/ '.number_format($fila['recaudado'], 2)
-                .' · Declarado S/ '.number_format($fila['utilizado'], 2)
+                .' · Utilizado S/ '.number_format($fila['utilizado'], 2)
                 .' · Saldo S/ '.number_format($fila['saldo'], 2);
         }
         $lineas[] = '*Total eventos: Recaudado S/ '.number_format($datos['total_recaudado_eventos'], 2)
-            .' − Declarado S/ '.number_format($datos['total_utilizado_eventos'], 2)
+            .' − Utilizado S/ '.number_format($datos['total_utilizado_eventos'], 2)
             .' = Saldo S/ '.number_format($datos['total_saldo_eventos'], 2).'*';
 
         $pendientes = $datos['prestamos_pendientes'] ?? collect();

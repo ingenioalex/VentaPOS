@@ -8,7 +8,7 @@
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
             <p class="font-semibold text-gray-900">Exportar dashboard</p>
-            <p class="text-sm text-gray-500">Cuotas por mes y eventos con recaudado menos lo declarado, ya ordenados.</p>
+            <p class="text-sm text-gray-500">Cuotas por mes y eventos con recaudado menos lo utilizado, ya ordenados.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <label class="inline-flex items-center gap-2 text-sm">
@@ -46,11 +46,11 @@
         <p class="text-xs text-gray-500 mt-1">Suma de aportes mensuales pagados</p>
     </div>
     <div class="bg-white rounded-xl shadow-lg p-6">
-        <p class="text-gray-500 text-sm font-semibold mb-1">Eventos · recaudado − declarado</p>
+        <p class="text-gray-500 text-sm font-semibold mb-1">Eventos · recaudado − utilizado</p>
         <p class="text-3xl font-bold {{ $montoSaldoEventos >= 0 ? 'text-blue-600' : 'text-red-600' }}">S/ {{ number_format($montoSaldoEventos, 2) }}</p>
         <p class="text-xs text-gray-500 mt-1">
             Recaudado S/ {{ number_format($montoRecaudadoEventos, 2) }}
-            − declarado S/ {{ number_format($montoUtilizadoEventos, 2) }}
+            − utilizado S/ {{ number_format($montoUtilizadoEventos, 2) }}
             · {{ $aportantesEventos }}/{{ $totalPromociones }} aportaron
         </p>
     </div>
@@ -154,7 +154,7 @@
 
 <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-        <h3 class="text-lg sm:text-xl font-bold text-gray-900">Eventos · recaudado − declaración</h3>
+        <h3 class="text-lg sm:text-xl font-bold text-gray-900">Eventos · recaudado − utilizado</h3>
         <a href="{{ route('seccionk.admin.eventos.index', ['tipo' => 'evento']) }}" class="text-sm font-semibold text-purple-600 hover:text-purple-800">
             Ver todos los eventos
         </a>
@@ -171,7 +171,7 @@
                 <p class="text-xs text-gray-500">{{ $fila['evento']->fecha->format('d/m/Y') }} · {{ $fila['participantes'] }}/{{ $fila['total_promociones'] }} participaron</p>
                 <p class="text-sm mt-1">
                     Recaudado <span class="font-semibold text-green-700">S/ {{ number_format($fila['recaudado'], 2) }}</span>
-                    · Declarado <span class="font-semibold text-amber-700">S/ {{ number_format($fila['utilizado'], 2) }}</span>
+                    · Utilizado <span class="font-semibold text-amber-700">S/ {{ number_format($fila['utilizado'], 2) }}</span>
                     · Saldo <span class="font-semibold {{ $fila['saldo'] >= 0 ? 'text-blue-700' : 'text-red-700' }}">S/ {{ number_format($fila['saldo'], 2) }}</span>
                 </p>
             </a>
@@ -187,7 +187,7 @@
                     <th class="pb-2 pr-4">Fecha</th>
                     <th class="pb-2 pr-4">Participantes</th>
                     <th class="pb-2 pr-4 text-right">Recaudado</th>
-                    <th class="pb-2 pr-4 text-right">Declarado</th>
+                    <th class="pb-2 pr-4 text-right">Utilizado</th>
                     <th class="pb-2 pr-4 text-right">Saldo</th>
                     <th class="pb-2 text-right">Detalle</th>
                 </tr>

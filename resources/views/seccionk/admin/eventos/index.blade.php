@@ -231,7 +231,7 @@
 function abrirCierre(id, nombre, recaudado, utilizado, cerrado) {
     document.getElementById('cierre-titulo').textContent = (cerrado ? 'Actualizar uso · ' : 'Cerrar · ') + nombre;
     document.getElementById('form-cierre').action = '{{ url('seccionk/admin/eventos') }}/' + id + '/cerrar';
-    document.getElementById('cierre-monto').value = cerrado ? utilizado : recaudado;
+    document.getElementById('cierre-monto').value = cerrado ? utilizado : (Number(utilizado) > 0 ? utilizado : recaudado);
     document.getElementById('cierre-recaudado').textContent = 'Recaudado: S/ ' + Number(recaudado).toFixed(2);
     document.getElementById('modal-cierre').classList.remove('hidden');
 }

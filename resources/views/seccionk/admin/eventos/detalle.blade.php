@@ -50,7 +50,7 @@
     <div class="bg-white rounded-xl shadow p-5">
         <p class="text-sm text-gray-500 font-semibold">Utilizado</p>
         <p class="text-3xl font-bold text-amber-600">S/ {{ number_format($utilizado, 2) }}</p>
-        <p class="text-xs text-gray-500 mt-1">{{ $cerrado ? 'Cerrado' : 'Aún abierto' }}</p>
+        <p class="text-xs text-gray-500 mt-1">{{ $cerrado ? 'Cerrado' : 'Gastos asignados a este evento' }}</p>
     </div>
     <div class="bg-white rounded-xl shadow p-5">
         <p class="text-sm text-gray-500 font-semibold">Saldo</p>

@@ -13,6 +13,7 @@ use App\Support\SeccionKEsquema;
 use App\Support\SeccionKEstadisticas;
 use App\Support\SeccionKEventoPrioridad;
 use App\Support\SeccionKExport;
+use App\Support\SeccionKMovimientoEvento;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -167,10 +168,18 @@ class AdminEventoController extends Controller
         SeccionKEsquema::asegurarEdicionEventos();
         SeccionKEsquema::asegurarMovimientos();
         $evento->load(['declaracion', 'edicion']);
+        $fondo = SeccionKMovimiento::resumenFondo();
+        $movimientosEvento = SeccionKMovimientoEvento::movimientosDelEvento($evento->id, $fondo['movimientos']);
+        $fondo['movimientos'] = $movimientosEvento;
+        $fondo['movimientos_sin_evento'] = SeccionKMovimientoEvento::movimientosSinEvento(
+            SeccionKMovimiento::query()->with(['prestamo', 'devoluciones'])->orderByDesc('fecha')->orderByDesc('id')->get()
+        );
+        $fondo['total_ingresos'] = (float) $movimientosEvento->filter(fn (SeccionKMovimiento $mov) => ! $mov->esEgreso())->sum('monto');
+        $fondo['total_egresos'] = (float) $movimientosEvento->filter(fn (SeccionKMovimiento $mov) => $mov->esEgreso())->sum('monto');
 
         return view('seccionk.admin.eventos.detalle', array_merge(
             SeccionKEstadisticas::detalleEvento($evento),
-            SeccionKMovimiento::resumenFondo()
+            $fondo
         ));
     }
 

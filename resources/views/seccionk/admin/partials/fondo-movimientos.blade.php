@@ -4,6 +4,7 @@
     $mostrarHistorial = $mostrarHistorial ?? true;
     $prestamosPendientes = $prestamos_pendientes ?? collect();
     $movimientos = $movimientos ?? collect();
+    $movimientosSinEvento = $movimientos_sin_evento ?? collect();
 @endphp
 
 <div class="bg-white rounded-xl shadow p-5 mb-6">
@@ -14,8 +15,12 @@
                 Ingresos / egresos del fondo
             </h3>
             <p class="text-sm text-gray-600 mt-1">
-                Registra un préstamo (sale del fondo) y su devolución (vuelve al fondo), con comentario.
-                El dashboard solo muestra el préstamo mientras esté pendiente.
+                @if($eventoDestino)
+                    Lo que registres aquí se descuenta del utilizado y del saldo de este evento.
+                @else
+                    Registra un préstamo (sale del fondo) y su devolución (vuelve al fondo), con comentario.
+                    El dashboard solo muestra el préstamo mientras esté pendiente.
+                @endif
             </p>
         </div>
         @if($volver !== 'fondo')
@@ -55,7 +60,7 @@
             <label class="block text-sm font-semibold text-gray-700 mb-1">Tipo</label>
             <select name="tipo" id="fondo-tipo" class="w-full px-3 py-2 border rounded-lg" required>
                 @foreach(\App\Models\SeccionKMovimiento::tipos() as $valor => $etiqueta)
-                    <option value="{{ $valor }}" {{ old('tipo', 'prestamo') === $valor ? 'selected' : '' }}>{{ $etiqueta }}</option>
+                    <option value="{{ $valor }}" {{ old('tipo', $eventoDestino ? 'egreso' : 'prestamo') === $valor ? 'selected' : '' }}>{{ $etiqueta }}</option>
                 @endforeach
             </select>
         </div>
@@ -100,7 +105,7 @@
 @if($mostrarHistorial)
 <div class="bg-white rounded-xl shadow overflow-hidden mb-6">
     <div class="px-5 py-4 border-b">
-        <h3 class="font-bold text-gray-900">Historial del fondo</h3>
+        <h3 class="font-bold text-gray-900">{{ $eventoDestino ? 'Gastos de este evento' : 'Historial del fondo' }}</h3>
         <p class="text-xs text-gray-500 mt-1">
             Ingresos S/ {{ number_format($total_ingresos ?? 0, 2) }}
             · Egresos S/ {{ number_format($total_egresos ?? 0, 2) }}
@@ -131,10 +136,51 @@
                 </p>
             </div>
         @empty
-            <p class="px-5 py-8 text-center text-gray-500">Aún no hay ingresos ni egresos registrados</p>
+            <p class="px-5 py-8 text-center text-gray-500">
+                {{ $eventoDestino ? 'Aún no hay gastos asignados a este evento' : 'Aún no hay ingresos ni egresos registrados' }}
+            </p>
         @endforelse
     </div>
 </div>
+
+@if($eventoDestino && $movimientosSinEvento->isNotEmpty())
+<div class="bg-white rounded-xl shadow overflow-hidden mb-6">
+    <div class="px-5 py-4 border-b">
+        <h3 class="font-bold text-gray-900">Egresos e ingresos sin evento</h3>
+        <p class="text-sm text-gray-600 mt-1">Si un egreso ya estaba registrado, asígnalo a este evento para que baje el utilizado y el saldo.</p>
+    </div>
+    <div class="divide-y">
+        @foreach($movimientosSinEvento as $mov)
+            <div class="px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <p class="font-semibold text-gray-900">
+                        {{ $mov->etiquetaTipo() }}
+                        @if($mov->persona)
+                            · {{ $mov->persona }}
+                        @endif
+                    </p>
+                    <p class="text-xs text-gray-500">{{ $mov->fecha->format('d/m/Y') }}</p>
+                    @if($mov->comentario)
+                        <p class="text-sm text-gray-600 mt-1">{{ $mov->comentario }}</p>
+                    @endif
+                </div>
+                <div class="flex items-center gap-3">
+                    <p class="font-bold {{ $mov->esEgreso() ? 'text-rose-700' : 'text-green-700' }}">
+                        {{ $mov->esEgreso() ? '−' : '+' }} S/ {{ number_format($mov->monto, 2) }}
+                    </p>
+                    <form method="POST" action="{{ route('seccionk.admin.fondo.asignar-evento', $mov) }}">
+                        @csrf
+                        <input type="hidden" name="evento" value="{{ $eventoDestino }}">
+                        <button type="submit" class="bg-teal-600 text-white px-3 py-2 rounded-lg text-sm font-semibold hover:bg-teal-700">
+                            Asignar a este evento
+                        </button>
+                    </form>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</div>
+@endif
 @endif
 
 <script>

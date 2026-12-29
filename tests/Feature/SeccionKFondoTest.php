@@ -8,6 +8,7 @@ use App\Models\SeccionKParticipacion;
 use App\Models\SeccionKPromocion;
 use App\Models\SeccionKUsuario;
 use App\Support\SeccionKEsquema;
+use App\Support\SeccionKMovimientoEvento;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -15,6 +16,18 @@ use Tests\TestCase;
 class SeccionKFondoTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->limpiarVinculos();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->limpiarVinculos();
+        parent::tearDown();
+    }
 
     public function test_el_detalle_del_evento_muestra_ingresos_y_egresos(): void
     {
@@ -140,7 +153,7 @@ class SeccionKFondoTest extends TestCase
 
         $this->assertStringNotContainsString('Préstamos pendientes', $html);
         $this->assertStringContainsString('Ingresos / egresos', $html);
-        $this->assertStringContainsString('Eventos · recaudado − declarado', $html);
+        $this->assertStringContainsString('Eventos · recaudado − utilizado', $html);
     }
 
     public function test_asegurar_esquema_crea_movimientos_sin_tocar_data(): void
@@ -167,6 +180,116 @@ class SeccionKFondoTest extends TestCase
             ->expectsOutput('Tabla seccionk_movimientos lista. No se modificó la data existente.');
 
         $this->assertSame(0, SeccionKMovimiento::count());
+    }
+
+    public function test_un_egreso_del_evento_baja_utilizado_y_saldo_sin_tocar_aportes(): void
+    {
+        [$admin, $evento, $promo] = $this->datos();
+        $huellaPagos = SeccionKParticipacion::orderBy('id')->get(['id', 'promocion_id', 'evento_id', 'monto_aportado'])->toArray();
+
+        $this->actingAs($admin, 'seccionk')
+            ->from(route('seccionk.admin.eventos.detalle', $evento))
+            ->post(route('seccionk.admin.fondo.store'), [
+                'tipo' => 'egreso',
+                'persona' => 'JUAN MENA',
+                'monto' => 3,
+                'fecha' => '2026-12-29',
+                'comentario' => 'Gasto de la cena',
+                'volver' => 'detalle',
+                'evento' => $evento->id,
+            ])
+            ->assertRedirect(route('seccionk.admin.eventos.detalle', $evento));
+
+        $detalle = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.eventos.detalle', $evento))
+            ->assertOk();
+        $detalle->assertSee('S/ 3.00');
+        $detalle->assertSee('S/ 2.00');
+        $detalle->assertSee('JUAN MENA');
+        $detalle->assertSee('Gastos asignados a este evento');
+
+        $this->assertSame($huellaPagos, SeccionKParticipacion::orderBy('id')->get(['id', 'promocion_id', 'evento_id', 'monto_aportado'])->toArray());
+        $this->assertFalse(Schema::hasColumn('seccionk_movimientos', 'evento_id'));
+        $this->assertSame(5.0, (float) SeccionKParticipacion::where('promocion_id', $promo->id)->value('monto_aportado'));
+    }
+
+    public function test_un_egreso_ya_registrado_se_asigna_al_evento_y_actualiza_el_saldo(): void
+    {
+        [$admin, $evento] = $this->datos();
+        $movimiento = SeccionKMovimiento::create([
+            'tipo' => 'egreso',
+            'persona' => 'JUAN MENA',
+            'monto' => 3,
+            'fecha' => '2026-12-29',
+            'comentario' => 'Egreso previo',
+        ]);
+
+        $antes = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.eventos.detalle', $evento))
+            ->assertOk();
+        $antes->assertSee('Egresos e ingresos sin evento');
+        $antes->assertSee('Asignar a este evento');
+        $antes->assertSee('S/ 5.00');
+
+        $this->actingAs($admin, 'seccionk')
+            ->post(route('seccionk.admin.fondo.asignar-evento', $movimiento), [
+                'evento' => $evento->id,
+            ])
+            ->assertRedirect(route('seccionk.admin.eventos.detalle', $evento));
+
+        $despues = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.eventos.detalle', $evento))
+            ->assertOk();
+        $despues->assertSee('S/ 3.00');
+        $despues->assertSee('S/ 2.00');
+        $despues->assertDontSee('Egresos e ingresos sin evento');
+        $this->assertSame($evento->id, SeccionKMovimientoEvento::eventoDe($movimiento->id));
+        $this->assertSame(1, SeccionKMovimiento::count());
+        $this->assertFalse(Schema::hasColumn('seccionk_movimientos', 'evento_id'));
+    }
+
+    public function test_un_prestamo_del_detalle_no_cambia_el_utilizado_del_evento(): void
+    {
+        [$admin, $evento] = $this->datos();
+
+        $this->actingAs($admin, 'seccionk')
+            ->post(route('seccionk.admin.fondo.store'), [
+                'tipo' => 'prestamo',
+                'persona' => 'Juan',
+                'monto' => 3,
+                'fecha' => '2026-12-29',
+                'comentario' => 'Préstamo del fondo',
+                'volver' => 'detalle',
+                'evento' => $evento->id,
+            ])
+            ->assertRedirect(route('seccionk.admin.eventos.detalle', $evento));
+
+        $prestamo = SeccionKMovimiento::where('tipo', 'prestamo')->firstOrFail();
+        $this->assertNull(SeccionKMovimientoEvento::eventoDe($prestamo->id));
+
+        $detalle = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.eventos.detalle', $evento))
+            ->assertOk();
+        $detalle->assertSee('S/ 5.00');
+        $detalle->assertSee('Gastos asignados a este evento');
+        $detalle->assertDontSee('Asignar a este evento');
+    }
+
+    public function test_invitado_no_asigna_movimientos(): void
+    {
+        [$admin, $evento] = $this->datos();
+        $movimiento = SeccionKMovimiento::create([
+            'tipo' => 'egreso',
+            'persona' => 'JUAN MENA',
+            'monto' => 3,
+            'fecha' => '2026-12-29',
+        ]);
+
+        $this->post(route('seccionk.admin.fondo.asignar-evento', $movimiento), [
+            'evento' => $evento->id,
+        ])->assertRedirect(route('seccionk.admin.login'));
+
+        $this->assertNull(SeccionKMovimientoEvento::eventoDe($movimiento->id));
     }
 
     public function test_invitado_no_registra_movimientos(): void
@@ -211,5 +334,13 @@ class SeccionKFondoTest extends TestCase
         ]);
 
         return [$admin, $evento, $promo];
+    }
+
+    private function limpiarVinculos(): void
+    {
+        $ruta = SeccionKMovimientoEvento::ruta();
+        if (is_file($ruta)) {
+            unlink($ruta);
+        }
     }
 }

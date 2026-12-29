@@ -69,6 +69,25 @@ class SeccionKExportarResumenTest extends TestCase
         $this->assertStringContainsString('Juan García Pérez', $contenido);
     }
 
+    public function test_el_resumen_deja_lista_la_tabla_para_filtrar_por_los_meses_marcados(): void
+    {
+        $admin = $this->admin();
+        [$octubre, $noviembre] = $this->cuotasYPromociones();
+
+        $respuesta = $this->actingAs($admin, 'seccionk')
+            ->get(route('seccionk.admin.resumen.cuotas'))
+            ->assertOk();
+
+        $respuesta->assertSee('Meses a mostrar');
+        $respuesta->assertSee('La tabla y el Excel o WhatsApp usan solo esas cuotas.');
+        $respuesta->assertSee('data-mes="'.$octubre->id.'"', false);
+        $respuesta->assertSee('data-mes="'.$noviembre->id.'"', false);
+        $respuesta->assertSee('actualizarTabla', false);
+        $respuesta->assertSee('OCT26');
+        $respuesta->assertSee('NOV26');
+        $respuesta->assertSee('Juan García Pérez');
+    }
+
     public function test_exportar_sin_meses_redirige_con_error(): void
     {
         $admin = $this->admin();

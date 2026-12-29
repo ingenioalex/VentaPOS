@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SeccionKEventoPrioridad;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -34,6 +35,37 @@ class SeccionKEvento extends Model
     public function declaracion(): HasOne
     {
         return $this->hasOne(SeccionKDeclaracion::class, 'evento_id');
+    }
+
+    public function edicion(): HasOne
+    {
+        return $this->hasOne(SeccionKEventoEdicion::class, 'evento_id');
+    }
+
+    public function estaPriorizado(): bool
+    {
+        return SeccionKEventoPrioridad::estaPriorizado((int) $this->id);
+    }
+
+    public function fechaYaPaso(): bool
+    {
+        if ($this->tipo !== 'evento' || ! $this->fecha) {
+            return false;
+        }
+
+        $hoy = now()->timezone('America/Lima')->toDateString();
+
+        return $this->fecha->toDateString() < $hoy;
+    }
+
+    public function permiteEditar(): bool
+    {
+        return ! $this->fechaYaPaso() || (bool) $this->edicion?->abierto;
+    }
+
+    public function esSoloReferencia(): bool
+    {
+        return $this->fechaYaPaso() && ! $this->permiteEditar();
     }
 
     public function estaCerrado(): bool
@@ -119,6 +151,15 @@ class SeccionKEvento extends Model
         }
 
         return $this->mes_cuota ?: '';
+    }
+
+    public function mesAbrev(): string
+    {
+        if (preg_match('/^([A-ZÁÉÍÓÚÜ]+)/u', $this->mesCorto(), $partes)) {
+            return $partes[1];
+        }
+
+        return $this->mesCorto();
     }
 
     public function scopeActivos($query)

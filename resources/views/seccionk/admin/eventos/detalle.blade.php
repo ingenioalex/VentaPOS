@@ -11,10 +11,21 @@
             · Sugerido: <span class="font-semibold">S/ {{ number_format($evento->monto, 2) }}</span>
         </p>
         <p class="text-sm text-gray-500 mt-1">Consulta de aportes. No modifica la información registrada.</p>
+        @include('seccionk.admin.partials.evento-referencia', [
+            'evento' => $evento,
+            'admin' => true,
+            'volver' => 'detalle',
+        ])
     </div>
     <div class="flex flex-wrap gap-3">
+        <a href="{{ route('seccionk.admin.fondo') }}" class="text-teal-700 hover:text-teal-900 font-semibold">
+            <i class="fas fa-exchange-alt mr-2"></i>Ingresos / egresos
+        </a>
         <a href="{{ route('seccionk.admin.declaracion') }}" class="text-amber-700 hover:text-amber-900 font-semibold">
             <i class="fas fa-balance-scale mr-2"></i>Declaración de fondos
+        </a>
+        <a href="{{ route('seccionk.admin.eventos.detalle.exportar', $evento) }}" class="text-green-700 hover:text-green-900 font-semibold">
+            <i class="fab fa-whatsapp mr-2"></i>WhatsApp de quienes pagaron
         </a>
         <a href="{{ route('seccionk.admin.eventos.participantes', $evento) }}" class="text-purple-600 hover:text-purple-800 font-semibold">
             <i class="fas fa-edit mr-2"></i>Editar participantes
@@ -39,7 +50,7 @@
     <div class="bg-white rounded-xl shadow p-5">
         <p class="text-sm text-gray-500 font-semibold">Utilizado</p>
         <p class="text-3xl font-bold text-amber-600">S/ {{ number_format($utilizado, 2) }}</p>
-        <p class="text-xs text-gray-500 mt-1">{{ $cerrado ? 'Cerrado' : 'Aún abierto' }}</p>
+        <p class="text-xs text-gray-500 mt-1">{{ $cerrado ? 'Cerrado' : 'Gastos asignados a este evento' }}</p>
     </div>
     <div class="bg-white rounded-xl shadow p-5">
         <p class="text-sm text-gray-500 font-semibold">Saldo</p>
@@ -59,8 +70,29 @@
     @include('seccionk.admin.partials.cerrar-evento', ['evento' => $evento, 'recaudado' => $recaudado, 'volver' => 'detalle'])
 </div>
 
+@include('seccionk.admin.partials.fondo-movimientos', [
+    'volver' => 'detalle',
+    'eventoDestino' => $evento->getKey(),
+    'mostrarHistorial' => true,
+])
+
+<div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <p class="text-sm text-gray-600">Primero quienes participaron y después el resto de promociones. El WhatsApp incluye <span class="font-semibold">solo a quienes ya pagaron</span>.</p>
+    <a href="{{ route('seccionk.admin.eventos.detalle.exportar', $evento) }}" class="inline-flex items-center justify-center bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 font-semibold">
+        <i class="fab fa-whatsapp mr-2"></i>WhatsApp de quienes pagaron
+    </a>
+</div>
+
 <div class="space-y-3 lg:hidden mb-4">
+    @php $grupoMovil = null; @endphp
     @forelse($filas as $fila)
+        @php $nuevoGrupo = $fila['participo'] ? 'participaron' : 'resto'; @endphp
+        @if($grupoMovil !== $nuevoGrupo)
+            @php $grupoMovil = $nuevoGrupo; @endphp
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 pt-2">
+                {{ $grupoMovil === 'participaron' ? 'Participaron' : 'Resto de promociones' }}
+            </p>
+        @endif
         <div class="bg-white rounded-xl shadow p-4 {{ $fila['pago'] ? 'border-l-4 border-green-500' : '' }}">
             <p class="font-semibold break-words">{{ $fila['promocion']->nombreCompleto() }}</p>
             <p class="text-xs text-gray-500">DNI {{ $fila['promocion']->dni }}</p>
@@ -100,7 +132,17 @@
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-200">
+            @php $grupoTabla = null; @endphp
             @forelse($filas as $fila)
+                @php $nuevoGrupo = $fila['participo'] ? 'participaron' : 'resto'; @endphp
+                @if($grupoTabla !== $nuevoGrupo)
+                    @php $grupoTabla = $nuevoGrupo; @endphp
+                    <tr class="bg-slate-50">
+                        <td colspan="7" class="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                            {{ $grupoTabla === 'participaron' ? 'Participaron' : 'Resto de promociones' }}
+                        </td>
+                    </tr>
+                @endif
                 <tr class="{{ $fila['pago'] ? 'bg-green-50/60' : ($fila['participo'] ? 'bg-blue-50/40' : '') }}">
                     <td class="px-4 py-3">
                         <div class="font-semibold">{{ $fila['promocion']->nombreCompleto() }}</div>

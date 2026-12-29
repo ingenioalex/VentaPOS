@@ -45,25 +45,40 @@ class SeccionKEstadisticas
 
     public static function resumenEventos(int $totalPromociones): Collection
     {
-        $eventos = SeccionKEvento::eventos()->activos()->orderByDesc('fecha')->orderByDesc('id')->get();
+        SeccionKEsquema::asegurarDeclaraciones();
+
+        $eventos = SeccionKEventoPrioridad::ordenar(
+            SeccionKEvento::eventos()->activos()->get()
+        );
         if ($eventos->isEmpty()) {
             return collect();
         }
 
+        $ids = $eventos->pluck('id');
+        $declaraciones = SeccionKDeclaracion::whereIn('evento_id', $ids)->get()->keyBy('evento_id');
+        $eventos->each(function (SeccionKEvento $evento) use ($declaraciones) {
+            $evento->setRelation('declaracion', $declaraciones->get($evento->id));
+        });
+
         $partes = SeccionKParticipacion::dePromocionesActivas()
-            ->whereIn('evento_id', $eventos->pluck('id'))
+            ->whereIn('evento_id', $ids)
             ->get()
             ->groupBy('evento_id');
 
         return $eventos->map(function (SeccionKEvento $evento) use ($partes, $totalPromociones) {
             $rows = $partes->get($evento->id) ?? collect();
             $pagos = $rows->where('pago', true);
+            $recaudado = (float) $pagos->sum('monto_aportado');
+            $utilizado = SeccionKMovimientoEvento::utilizadoDelEvento($evento);
 
             return [
                 'evento' => $evento,
                 'participantes' => $rows->where('participo', true)->count(),
                 'aportantes' => $pagos->count(),
-                'recaudado' => (float) $pagos->sum('monto_aportado'),
+                'recaudado' => $recaudado,
+                'utilizado' => $utilizado,
+                'saldo' => $recaudado - $utilizado,
+                'cerrado' => $evento->estaCerrado(),
                 'total_promociones' => $totalPromociones,
             ];
         });
@@ -93,7 +108,7 @@ class SeccionKEstadisticas
             $pagos = $rows->where('pago', true);
 
             $recaudado = (float) $pagos->sum('monto_aportado');
-            $utilizado = $evento->montoUtilizado();
+            $utilizado = SeccionKMovimientoEvento::utilizadoDelEvento($evento);
 
             return [
                 $evento->id => [
@@ -135,13 +150,18 @@ class SeccionKEstadisticas
                 'transaccion' => $part?->numero_transaccion,
                 'observaciones' => $part?->observaciones,
             ];
-        });
+        })->sortBy(function (array $fila) {
+            $promo = $fila['promocion'];
+            $grupo = $fila['participo'] ? '0' : '1';
+
+            return $grupo.'|'.$promo->apellido_paterno.'|'.$promo->apellido_materno.'|'.$promo->nombre;
+        })->values();
 
         $participantes = $filas->where('participo', true);
         $aportantes = $filas->where('pago', true);
         $recaudado = (float) $aportantes->sum('monto');
         $evento->loadMissing('declaracion');
-        $utilizado = $evento->montoUtilizado();
+        $utilizado = SeccionKMovimientoEvento::utilizadoDelEvento($evento);
 
         return [
             'evento' => $evento,

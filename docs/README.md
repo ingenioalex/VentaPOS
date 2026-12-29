@@ -36,6 +36,7 @@
 | Documento | Contenido |
 |-----------|-----------|
 | [ARRANQUE_LOCAL.md](ARRANQUE_LOCAL.md) | Laragon, migraciones, usuarios demo |
+| [SOLUCION_POS_LOCAL.md](SOLUCION_POS_LOCAL.md) | **🔧 Troubleshooting: Solucionar problemas con POS local** |
 | [SETUP_ENTORNO.md](SETUP_ENTORNO.md) | Requisitos de entorno |
 | [PUESTA_EN_MARCHA.md](PUESTA_EN_MARCHA.md) | Checklist producción: VPS, SSL, cron, backups |
 | [BREVO_CORREO.md](BREVO_CORREO.md) | SMTP Brevo para recuperación de clave y correos del sistema |
@@ -73,6 +74,7 @@
 
 | Fecha | Cambio | Documentos actualizados |
 |-------|--------|------------------------|
+| 2026-10-10 | Solución POS local: guía troubleshooting + scripts verificación | SOLUCION_POS_LOCAL.md, iniciar-con-verificacion.ps1/.sh |
 | 2026-11-09 | Categorías: en el celular el formulario y cada categoría ocupan el ancho de la pantalla | Este índice |
 | 2026-11-09 | Cantidades del panel de ventas: dos decimales y unidad UND o UN | Este índice |
 | 2026-11-09 | Dashboards: tarjetas en dos columnas, con color suave, en los paneles de administración | Este índice |

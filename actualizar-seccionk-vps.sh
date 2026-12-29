@@ -64,6 +64,8 @@ copy_path app/Models/SeccionKEvento.php
 copy_path app/Models/SeccionKParticipacion.php
 copy_path app/Models/SeccionKUsuario.php
 copy_path app/Models/SeccionKDeclaracion.php
+copy_path app/Models/SeccionKEventoEdicion.php
+copy_path app/Models/SeccionKMovimiento.php
 copy_path app/Support
 copy_path app/Console/Commands/SeccionKLimpiarCuotasCommand.php
 copy_path app/Console/Commands/SeccionKAsegurarEsquemaCommand.php
@@ -71,9 +73,13 @@ copy_path resources/views/seccionk
 copy_path routes/seccionk.php
 copy_path database/migrations/2026_10_11_000001_crear_tablas_seccionk.php
 copy_path database/migrations/2026_10_22_000001_seccionk_cierre_eventos.php
+copy_path database/migrations/2026_11_04_000001_seccionk_eventos_edicion.php
 copy_path database/seeders/SeccionKSeeder.php
 copy_path database/sql/seccionk_instalar.sql
 copy_path database/sql/seccionk_declaraciones.sql
+copy_path database/sql/seccionk_eventos_edicion.sql
+copy_path database/sql/seccionk_movimientos.sql
+copy_path database/migrations/2026_11_04_000002_seccionk_movimientos.php
 copy_path public/uploads/seccionk
 copy_path public/.user.ini
 copy_path bootstrap/app.php
@@ -87,7 +93,6 @@ if [ -f "$TMP/actualizar-seccionk-vps.sh" ]; then
 fi
 
 SQL_FILE="$APP/database/sql/seccionk_instalar.sql"
-DECL_SQL="$APP/database/sql/seccionk_declaraciones.sql"
 if [ -f "$SQL_FILE" ]; then
     DB_HOST=$(env_get DB_HOST)
     DB_NAME=$(env_get DB_DATABASE)
@@ -99,20 +104,21 @@ if [ -f "$SQL_FILE" ]; then
     export MYSQL_PWD="${DB_PASS:-}"
     TABLA_EXISTE=$(mysql -h"$DB_HOST" -u"$DB_USER" -N -s "$DB_NAME" -e "SHOW TABLES LIKE 'seccionk_promociones'" || true)
     if [ -n "$TABLA_EXISTE" ]; then
-        echo "Tablas seccionk ya existen: no se inserta ni se borra data del VPS"
-        if [ -f "$DECL_SQL" ]; then
-            mysql -h"$DB_HOST" -u"$DB_USER" "$DB_NAME" < "$DECL_SQL"
-            echo "Tabla seccionk_declaraciones verificada (CREATE TABLE IF NOT EXISTS)"
-        fi
+        echo "Tablas seccionk ya existen: no se ejecuta SQL ni se cambia el esquema en el VPS"
+        echo "La prioridad de eventos se guarda en storage, no en MySQL"
+        SKIP_SCHEMA=1
     else
         mysql -h"$DB_HOST" -u"$DB_USER" "$DB_NAME" < "$SQL_FILE"
         echo "Tablas seccionk creadas"
+        SKIP_SCHEMA=0
     fi
     unset MYSQL_PWD
 fi
 
 cd "$APP"
-php artisan seccionk:asegurar-esquema || true
+if [ "${SKIP_SCHEMA:-0}" != "1" ]; then
+    php artisan seccionk:asegurar-esquema || true
+fi
 php artisan config:clear || true
 php artisan route:clear || true
 php artisan view:clear || true

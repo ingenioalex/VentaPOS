@@ -8,8 +8,8 @@
     <div class="bg-white rounded-xl shadow-lg p-5">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
             <div>
-                <p class="font-semibold text-gray-900">Meses a exportar</p>
-                <p class="text-sm text-gray-500">Marca solo las cuotas de mes que irán en Excel o WhatsApp. Así el texto no sale largo.</p>
+                <p class="font-semibold text-gray-900">Meses a mostrar</p>
+                <p class="text-sm text-gray-500">Marca los meses. La tabla y el Excel o WhatsApp usan solo esas cuotas. Arriba va quien pagó más cuotas.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-sm">
                 <span id="meses-elegidos" class="px-2 py-1 rounded-full bg-purple-100 text-purple-800 font-semibold"></span>
@@ -45,14 +45,15 @@
     </div>
 </form>
 
+<p id="sin-meses" class="hidden mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Marca al menos un mes para ver la tabla.</p>
 <p class="lg:hidden text-xs text-gray-500 -mt-2">Desliza la tabla hacia los lados para ver cada mes.</p>
-<div class="bg-white rounded-xl shadow-lg overflow-x-auto sk-scroll">
+<div id="tabla-resumen" class="bg-white rounded-xl shadow-lg overflow-x-auto sk-scroll">
     <table class="min-w-full text-sm">
         <thead class="bg-gray-50">
             <tr>
                 <th class="px-4 py-3 text-left font-semibold text-gray-700 sticky left-0 bg-gray-50">Promoción</th>
                 @foreach($cuotas as $cuota)
-                    <th class="px-4 py-3 text-center font-semibold text-gray-700 whitespace-nowrap">
+                    <th data-mes="{{ $cuota->id }}" class="col-mes px-4 py-3 text-center font-semibold text-gray-700 whitespace-nowrap">
                         {{ $cuota->mesCorto() }}
                         <div class="text-xs font-normal text-gray-500">S/ {{ number_format($cuota->monto, 2) }}</div>
                     </th>
@@ -62,7 +63,7 @@
         </thead>
         <tbody class="divide-y">
             @forelse($filas as $fila)
-                <tr class="hover:bg-gray-50">
+                <tr class="hover:bg-gray-50 fila-promo" data-fila data-nombre="{{ mb_strtolower(trim($fila['promocion']->apellido_paterno.' '.$fila['promocion']->apellido_materno.' '.$fila['promocion']->nombre)) }}">
                     <td class="px-4 py-3 sticky left-0 bg-white">
                         <a href="{{ route('seccionk.admin.promociones.show', $fila['promocion']) }}" class="font-semibold text-purple-700 hover:text-purple-900">
                             {{ $fila['promocion']->nombreCompleto() }}
@@ -71,7 +72,7 @@
                     </td>
                     @foreach($cuotas as $cuota)
                         @php $celda = $fila['celdas'][$cuota->id]; @endphp
-                        <td class="px-4 py-3 text-center">
+                        <td data-mes="{{ $cuota->id }}" data-pago="{{ $celda['pago'] ? '1' : '0' }}" data-monto="{{ number_format((float) $celda['monto'], 2, '.', '') }}" class="col-mes celda-mes px-4 py-3 text-center">
                             @if($celda['pago'])
                                 <span class="inline-block px-2 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">Pagó</span>
                                 <div class="text-xs text-gray-600 mt-1">S/ {{ number_format($celda['monto'], 2) }}</div>
@@ -80,7 +81,7 @@
                             @endif
                         </td>
                     @endforeach
-                    <td class="px-4 py-3 text-center font-semibold">
+                    <td class="total-fila px-4 py-3 text-center font-semibold">
                         {{ $fila['pagadas'] }}/{{ $cuotas->count() }}
                         <div class="text-xs text-green-700">S/ {{ number_format($fila['recaudado'], 2) }}</div>
                     </td>
@@ -96,12 +97,12 @@
                 <tr>
                     <td class="px-4 py-3 sticky left-0 bg-gray-50">Total del mes</td>
                     @foreach($cuotas as $cuota)
-                        <td class="px-4 py-3 text-center">
+                        <td data-mes="{{ $cuota->id }}" class="col-mes px-4 py-3 text-center">
                             {{ $totalesMes[$cuota->id]['pagaron'] }} pagaron
                             <div class="text-xs text-green-700">S/ {{ number_format($totalesMes[$cuota->id]['recaudado'], 2) }}</div>
                         </td>
                     @endforeach
-                    <td class="px-4 py-3 text-center text-green-700">
+                    <td id="total-general" class="px-4 py-3 text-center text-green-700">
                         S/ {{ number_format($filas->sum('recaudado'), 2) }}
                     </td>
                 </tr>
@@ -117,13 +118,84 @@ function cajasMes() {
     return document.querySelectorAll('.check-mes');
 }
 
+function mesesElegidos() {
+    return Array.from(cajasMes()).filter(function (caja) { return caja.checked; }).map(function (caja) {
+        return String(caja.value);
+    });
+}
+
 function contarMeses() {
     const total = cajasMes().length;
-    const elegidos = Array.from(cajasMes()).filter(function (caja) { return caja.checked; }).length;
+    const elegidos = mesesElegidos().length;
     const etiqueta = document.getElementById('meses-elegidos');
     if (etiqueta) {
         etiqueta.textContent = elegidos + ' de ' + total + ' meses';
     }
+}
+
+function actualizarTabla() {
+    const elegidos = mesesElegidos();
+    const visibles = new Set(elegidos);
+    const hayMeses = elegidos.length > 0;
+    const aviso = document.getElementById('sin-meses');
+    const tabla = document.getElementById('tabla-resumen');
+
+    if (aviso) {
+        aviso.classList.toggle('hidden', hayMeses);
+    }
+    if (tabla) {
+        tabla.classList.toggle('hidden', !hayMeses);
+    }
+
+    document.querySelectorAll('[data-mes]').forEach(function (celda) {
+        celda.classList.toggle('hidden', !visibles.has(String(celda.getAttribute('data-mes'))));
+    });
+
+    let granTotal = 0;
+    document.querySelectorAll('tr.fila-promo').forEach(function (fila) {
+        let pagadas = 0;
+        let recaudado = 0;
+        fila.querySelectorAll('td.celda-mes').forEach(function (celda) {
+            if (celda.classList.contains('hidden')) {
+                return;
+            }
+            if (celda.getAttribute('data-pago') === '1') {
+                pagadas += 1;
+                recaudado += Number(celda.getAttribute('data-monto') || 0);
+            }
+        });
+        const total = fila.querySelector('.total-fila');
+        if (total) {
+            total.innerHTML = pagadas + '/' + elegidos.length + '<div class="text-xs text-green-700">S/ ' + recaudado.toFixed(2) + '</div>';
+        }
+        fila.dataset.pagadas = String(pagadas);
+        granTotal += recaudado;
+    });
+
+    ordenarPorCuotasPagadas();
+
+    const pie = document.getElementById('total-general');
+    if (pie) {
+        pie.textContent = 'S/ ' + granTotal.toFixed(2);
+    }
+}
+
+function ordenarPorCuotasPagadas() {
+    const cuerpo = document.querySelector('#tabla-resumen tbody');
+    if (!cuerpo) {
+        return;
+    }
+    const filas = Array.from(cuerpo.querySelectorAll('tr.fila-promo'));
+    filas.sort(function (a, b) {
+        const pagadas = Number(b.dataset.pagadas || 0) - Number(a.dataset.pagadas || 0);
+        if (pagadas !== 0) {
+            return pagadas;
+        }
+        return String(a.dataset.nombre || '').localeCompare(String(b.dataset.nombre || ''), 'es');
+    });
+    filas.forEach(function (fila) {
+        cuerpo.appendChild(fila);
+    });
 }
 
 function marcarMeses(marcar) {
@@ -131,11 +203,11 @@ function marcarMeses(marcar) {
         caja.checked = marcar;
     });
     contarMeses();
+    actualizarTabla();
 }
 
 function validarMeses() {
-    const elegidos = Array.from(cajasMes()).filter(function (caja) { return caja.checked; }).length;
-    if (elegidos === 0) {
+    if (mesesElegidos().length === 0) {
         alert('Selecciona al menos un mes para exportar.');
         return false;
     }
@@ -143,8 +215,12 @@ function validarMeses() {
 }
 
 cajasMes().forEach(function (caja) {
-    caja.addEventListener('change', contarMeses);
+    caja.addEventListener('change', function () {
+        contarMeses();
+        actualizarTabla();
+    });
 });
 contarMeses();
+actualizarTabla();
 </script>
 @endsection

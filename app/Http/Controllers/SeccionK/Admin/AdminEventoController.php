@@ -5,11 +5,17 @@ namespace App\Http\Controllers\SeccionK\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SeccionKDeclaracion;
 use App\Models\SeccionKEvento;
+use App\Models\SeccionKEventoEdicion;
+use App\Models\SeccionKMovimiento;
 use App\Models\SeccionKParticipacion;
 use App\Models\SeccionKPromocion;
 use App\Support\SeccionKEsquema;
 use App\Support\SeccionKEstadisticas;
+use App\Support\SeccionKEventoPrioridad;
+use App\Support\SeccionKExport;
+use App\Support\SeccionKMovimientoEvento;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -19,6 +25,7 @@ class AdminEventoController extends Controller
     public function index(Request $request)
     {
         SeccionKEsquema::asegurarDeclaraciones();
+        SeccionKEsquema::asegurarEdicionEventos();
 
         $query = SeccionKEvento::query();
 
@@ -34,7 +41,18 @@ class AdminEventoController extends Controller
             $query->where('activo', true);
         }
 
-        $eventos = $query->with('declaracion')->orderBy('fecha', 'desc')->paginate(20);
+        $coleccion = SeccionKEventoPrioridad::ordenar(
+            $query->with(['declaracion', 'edicion'])->get()
+        );
+        $porPagina = 20;
+        $pagina = max(1, (int) $request->input('page', 1));
+        $eventos = new LengthAwarePaginator(
+            $coleccion->forPage($pagina, $porPagina)->values(),
+            $coleccion->count(),
+            $porPagina,
+            $pagina,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
         $resumenPorEvento = SeccionKEstadisticas::resumenPorEventos(collect($eventos->items()));
 
         return view('seccionk.admin.eventos.index', compact('eventos', 'resumenPorEvento'));
@@ -71,6 +89,9 @@ class AdminEventoController extends Controller
 
     public function edit(SeccionKEvento $evento)
     {
+        SeccionKEsquema::asegurarEdicionEventos();
+        $evento->loadMissing('edicion');
+
         return view('seccionk.admin.eventos.form', compact('evento'));
     }
 
@@ -81,6 +102,10 @@ class AdminEventoController extends Controller
 
     public function update(Request $request, SeccionKEvento $evento)
     {
+        if ($respuesta = $this->rechazarSiSoloReferencia($evento)) {
+            return $respuesta;
+        }
+
         $data = $request->validate([
             'nombre' => 'required|string|max:200',
             'descripcion' => 'nullable|string',
@@ -140,13 +165,82 @@ class AdminEventoController extends Controller
     public function detalle(SeccionKEvento $evento)
     {
         SeccionKEsquema::asegurarDeclaraciones();
-        $evento->load('declaracion');
+        SeccionKEsquema::asegurarEdicionEventos();
+        SeccionKEsquema::asegurarMovimientos();
+        $evento->load(['declaracion', 'edicion']);
+        $fondo = SeccionKMovimiento::resumenFondo();
+        $movimientosEvento = SeccionKMovimientoEvento::movimientosDelEvento($evento->id, $fondo['movimientos']);
+        $fondo['movimientos'] = $movimientosEvento;
+        $fondo['movimientos_sin_evento'] = SeccionKMovimientoEvento::movimientosSinEvento(
+            SeccionKMovimiento::query()->with(['prestamo', 'devoluciones'])->orderByDesc('fecha')->orderByDesc('id')->get()
+        );
+        $fondo['total_ingresos'] = (float) $movimientosEvento->filter(fn (SeccionKMovimiento $mov) => ! $mov->esEgreso())->sum('monto');
+        $fondo['total_egresos'] = (float) $movimientosEvento->filter(fn (SeccionKMovimiento $mov) => $mov->esEgreso())->sum('monto');
 
-        return view('seccionk.admin.eventos.detalle', SeccionKEstadisticas::detalleEvento($evento));
+        return view('seccionk.admin.eventos.detalle', array_merge(
+            SeccionKEstadisticas::detalleEvento($evento),
+            $fondo
+        ));
+    }
+
+    public function exportarPagos(Request $request, SeccionKEvento $evento)
+    {
+        $detalle = SeccionKEstadisticas::detalleEvento($evento);
+        $texto = $this->textoWhatsappPagados($evento, $detalle);
+
+        if ($request->get('formato') === 'descargar') {
+            return SeccionKExport::texto($texto, 'seccionk-'.$evento->id.'-pagaron-whatsapp');
+        }
+
+        return view('seccionk.admin.exportar-whatsapp', [
+            'titulo' => 'Pagaron · '.$evento->nombre,
+            'texto' => $texto,
+            'volver' => route('seccionk.admin.eventos.detalle', $evento),
+            'descargar' => route('seccionk.admin.eventos.detalle.exportar', [$evento, 'formato' => 'descargar']),
+        ]);
+    }
+
+    private function textoWhatsappPagados(SeccionKEvento $evento, array $detalle): string
+    {
+        $pagaron = collect($detalle['filas'])->where('pago', true)->values();
+        $lineas = [
+            '📋 *SECCIÓN K 2001*',
+            '⭐ *'.$evento->nombre.'*',
+            '📅 '.$evento->fecha->format('d/m/Y').' · Sugerido S/ '.number_format((float) $evento->monto, 2),
+            '',
+            'Pagaron: '.$pagaron->count().' · Recaudado S/ '.number_format((float) $detalle['recaudado'], 2),
+            '',
+        ];
+
+        if ($pagaron->isEmpty()) {
+            $lineas[] = 'Aún no hay pagos registrados.';
+
+            return implode("\n", $lineas);
+        }
+
+        foreach ($pagaron as $fila) {
+            $lineas[] = '👤 *'.$fila['promocion']->nombreCompleto().'*';
+            $detallePago = 'S/ '.number_format((float) $fila['monto'], 2);
+            if ($fila['fecha_pago']) {
+                $detallePago .= ' · '.$fila['fecha_pago']->format('d/m/Y');
+            }
+            if ($fila['transaccion']) {
+                $detallePago .= ' · '.$fila['transaccion'];
+            }
+            $lineas[] = $detallePago;
+            if ($fila['observaciones']) {
+                $lineas[] = $fila['observaciones'];
+            }
+            $lineas[] = '';
+        }
+
+        return rtrim(implode("\n", $lineas));
     }
 
     public function participantes(SeccionKEvento $evento)
     {
+        SeccionKEsquema::asegurarEdicionEventos();
+        $evento->loadMissing('edicion');
         $detalle = SeccionKEstadisticas::detalleEvento($evento);
         $promociones = $detalle['filas']->pluck('promocion');
         $participaciones = SeccionKParticipacion::query()
@@ -163,6 +257,10 @@ class AdminEventoController extends Controller
 
     public function guardarParticipantes(Request $request, SeccionKEvento $evento)
     {
+        if ($respuesta = $this->rechazarSiSoloReferencia($evento)) {
+            return $respuesta;
+        }
+
         $data = $request->validate([
             'participantes' => 'required|array',
             'participantes.*' => 'array',
@@ -236,5 +334,73 @@ class AdminEventoController extends Controller
         }
 
         return null;
+    }
+
+    public function prioridad(Request $request, SeccionKEvento $evento)
+    {
+        $request->validate([
+            'priorizado' => 'required|boolean',
+        ]);
+
+        $priorizado = $request->boolean('priorizado');
+        SeccionKEventoPrioridad::marcar($evento, $priorizado);
+
+        $mensaje = $priorizado
+            ? 'Evento priorizado. Queda al inicio de la lista.'
+            : 'Se quitó la prioridad del evento.';
+
+        return redirect()
+            ->route('seccionk.admin.eventos.index', $request->only(['tipo', 'mostrar_inactivos', 'page']))
+            ->with('success', $mensaje);
+    }
+
+    public function edicion(Request $request, SeccionKEvento $evento)
+    {
+        SeccionKEsquema::asegurarEdicionEventos();
+
+        $request->validate([
+            'abierto' => 'required|boolean',
+            'volver' => 'nullable|in:promocion,participantes,detalle,form,eventos',
+            'promocion' => 'nullable|integer',
+        ]);
+
+        if (! $evento->fechaYaPaso()) {
+            return redirect($this->destinoEdicion($request, $evento))
+                ->with('error', 'Este evento todavía está vigente y se puede modificar sin activarlo.');
+        }
+
+        $abierto = $request->boolean('abierto');
+        SeccionKEventoEdicion::marcar($evento, $abierto);
+
+        $mensaje = $abierto
+            ? 'Evento activado para modificar. Recuerda volverlo a referencia al terminar.'
+            : 'El evento volvió a mostrarse solo como referencia.';
+
+        return redirect($this->destinoEdicion($request, $evento))->with('success', $mensaje);
+    }
+
+    private function rechazarSiSoloReferencia(SeccionKEvento $evento)
+    {
+        SeccionKEsquema::asegurarEdicionEventos();
+        $evento->loadMissing('edicion');
+
+        if (! $evento->esSoloReferencia()) {
+            return null;
+        }
+
+        return back()->with('error', 'Este evento ya pasó. Actívalo para modificarlo.');
+    }
+
+    private function destinoEdicion(Request $request, SeccionKEvento $evento): string
+    {
+        return match ($request->input('volver')) {
+            'promocion' => $request->filled('promocion')
+                ? route('seccionk.admin.promociones.show', $request->integer('promocion'))
+                : route('seccionk.admin.eventos.index'),
+            'participantes' => route('seccionk.admin.eventos.participantes', $evento),
+            'detalle' => route('seccionk.admin.eventos.detalle', $evento),
+            'form' => route('seccionk.admin.eventos.edit', $evento),
+            default => route('seccionk.admin.eventos.index'),
+        };
     }
 }

@@ -1,8 +1,9 @@
 @php
     $recaudadoForm = $recaudado ?? 0;
-    $utilizadoForm = $evento->montoUtilizado();
+    $utilizadoForm = \App\Support\SeccionKMovimientoEvento::utilizadoDelEvento($evento);
     $cerradoForm = $evento->estaCerrado();
     $volverForm = $volver ?? 'detalle';
+    $sugeridoCierre = $cerradoForm ? $utilizadoForm : ($utilizadoForm > 0 ? $utilizadoForm : $recaudadoForm);
 @endphp
 <form action="{{ route('seccionk.admin.eventos.cerrar', $evento) }}" method="POST" class="space-y-3">
     @csrf
@@ -15,7 +16,7 @@
             min="0"
             name="monto_utilizado"
             required
-            value="{{ old('monto_utilizado', $cerradoForm ? $utilizadoForm : $recaudadoForm) }}"
+            value="{{ old('monto_utilizado', $sugeridoCierre) }}"
             class="w-full px-3 py-2 border rounded-lg"
         >
         <p class="text-xs text-gray-500 mt-1">Recaudado: S/ {{ number_format($recaudadoForm, 2) }}</p>

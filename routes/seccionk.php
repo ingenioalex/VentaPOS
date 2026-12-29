@@ -6,6 +6,7 @@ use App\Http\Controllers\SeccionK\Admin\AdminDashboardController;
 use App\Http\Controllers\SeccionK\Admin\AdminPromocionController;
 use App\Http\Controllers\SeccionK\Admin\AdminEventoController;
 use App\Http\Controllers\SeccionK\Admin\AdminDeclaracionController;
+use App\Http\Controllers\SeccionK\Admin\AdminMovimientoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,9 +39,13 @@ Route::post('/admin/logout', [SeccionKAuthController::class, 'logout'])->name('a
 // Rutas del panel admin (protegidas)
 Route::middleware('seccionk.auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/exportar', [AdminDashboardController::class, 'exportarDashboard'])->name('dashboard.exportar');
     Route::get('/resumen-cuotas', [AdminDashboardController::class, 'resumenCuotas'])->name('resumen.cuotas');
     Route::get('/resumen-cuotas/exportar', [AdminDashboardController::class, 'exportarResumen'])->name('resumen.cuotas.exportar');
     Route::get('/declaracion', [AdminDeclaracionController::class, 'index'])->name('declaracion');
+    Route::get('/fondo', [AdminMovimientoController::class, 'index'])->name('fondo');
+    Route::post('/fondo', [AdminMovimientoController::class, 'store'])->name('fondo.store');
+    Route::post('/fondo/{movimiento}/evento', [AdminMovimientoController::class, 'asignarEvento'])->name('fondo.asignar-evento');
     Route::get('/referencias', [AdminPromocionController::class, 'referencias'])->name('referencias');
     Route::get('/referencias/exportar', [AdminPromocionController::class, 'exportarReferencias'])->name('referencias.exportar');
     
@@ -62,10 +67,16 @@ Route::middleware('seccionk.auth')->prefix('admin')->name('admin.')->group(funct
         ->parameters(['eventos' => 'evento']);
     Route::get('eventos/{evento}/detalle', [AdminEventoController::class, 'detalle'])
         ->name('eventos.detalle');
+    Route::get('eventos/{evento}/detalle/exportar', [AdminEventoController::class, 'exportarPagos'])
+        ->name('eventos.detalle.exportar');
     Route::get('eventos/{evento}/participantes', [AdminEventoController::class, 'participantes'])
         ->name('eventos.participantes');
     Route::post('eventos/{evento}/participantes', [AdminEventoController::class, 'guardarParticipantes'])
         ->name('eventos.participantes.store');
     Route::post('eventos/{evento}/cerrar', [AdminEventoController::class, 'cerrar'])
         ->name('eventos.cerrar');
+    Route::post('eventos/{evento}/edicion', [AdminEventoController::class, 'edicion'])
+        ->name('eventos.edicion');
+    Route::post('eventos/{evento}/prioridad', [AdminEventoController::class, 'prioridad'])
+        ->name('eventos.prioridad');
 });

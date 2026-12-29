@@ -21,19 +21,32 @@
         <i class="fas fa-plus mr-2"></i>Nuevo Evento
     </a>
 </div>
+<p class="text-sm text-gray-500 mb-4">
+    La estrella prioriza el evento y lo deja al inicio de la lista. No cambia los aportes registrados.
+</p>
 
 <div class="space-y-3 lg:hidden">
     @forelse($eventos as $evento)
-        <div class="bg-white rounded-xl shadow p-4">
+        <div class="bg-white rounded-xl shadow p-4 {{ $evento->estaPriorizado() ? 'border-l-4 border-amber-400' : '' }}">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="font-semibold text-gray-900 break-words">{{ $evento->nombre }}</p>
+                    <p class="font-semibold text-gray-900 break-words">
+                        @if($evento->estaPriorizado())
+                            <i class="fas fa-star text-amber-500 mr-1"></i>
+                        @endif
+                        {{ $evento->nombre }}
+                    </p>
                     <p class="text-sm text-gray-500">{{ $evento->fecha->format('d/m/Y') }}</p>
                 </div>
                 @if($evento->tipo === 'cuota_mensual')
                     <span class="px-2 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-semibold flex-shrink-0">Cuota</span>
                 @else
                     <span class="px-2 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold flex-shrink-0">Evento</span>
+                @endif
+                @if($evento->esSoloReferencia())
+                    <span class="px-2 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold flex-shrink-0">Referencia</span>
+                @elseif($evento->fechaYaPaso())
+                    <span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold flex-shrink-0">Editable</span>
                 @endif
             </div>
             <div class="grid grid-cols-3 gap-2 mt-3 text-sm">
@@ -51,9 +64,19 @@
                 </div>
             </div>
             <div class="flex flex-wrap gap-3 mt-3 text-sm">
+                @include('seccionk.admin.partials.evento-prioridad', ['evento' => $evento, 'conTexto' => true])
                 <a href="{{ route('seccionk.admin.eventos.detalle', $evento) }}" class="text-green-700 font-semibold">Detalle</a>
                 <a href="{{ route('seccionk.admin.eventos.participantes', $evento) }}" class="text-purple-700 font-semibold">Participantes</a>
                 <a href="{{ route('seccionk.admin.eventos.edit', $evento) }}" class="text-blue-700 font-semibold">Editar</a>
+                @if($evento->fechaYaPaso())
+                    <form method="POST" action="{{ route('seccionk.admin.eventos.edicion', $evento) }}" class="inline">
+                        @csrf
+                        <input type="hidden" name="abierto" value="{{ $evento->esSoloReferencia() ? 1 : 0 }}">
+                        <button type="submit" class="text-slate-700 font-semibold">
+                            {{ $evento->esSoloReferencia() ? 'Activar para modificar' : 'Volver a referencia' }}
+                        </button>
+                    </form>
+                @endif
                 <button
                     type="button"
                     class="text-amber-700 font-semibold"
@@ -88,10 +111,15 @@
         </thead>
         <tbody class="divide-y divide-gray-200">
             @forelse($eventos as $evento)
-            <tr class="hover:bg-gray-50">
+            <tr class="hover:bg-gray-50 {{ $evento->estaPriorizado() ? 'bg-amber-50/70' : '' }}">
                 <td class="px-6 py-4 whitespace-nowrap">{{ $evento->fecha->format('d/m/Y') }}</td>
                 <td class="px-6 py-4">
-                    <div class="font-semibold">{{ $evento->nombre }}</div>
+                    <div class="font-semibold">
+                        @if($evento->estaPriorizado())
+                            <i class="fas fa-star text-amber-500 mr-1"></i>
+                        @endif
+                        {{ $evento->nombre }}
+                    </div>
                     @if($evento->mes_cuota)
                         <div class="text-xs text-gray-500">{{ $evento->mes_cuota }}</div>
                     @endif
@@ -101,6 +129,11 @@
                         <span class="px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-semibold">Cuota mensual</span>
                     @else
                         <span class="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold">Evento</span>
+                    @endif
+                    @if($evento->esSoloReferencia())
+                        <div class="text-xs text-slate-500 mt-1">Solo referencia</div>
+                    @elseif($evento->fechaYaPaso())
+                        <div class="text-xs text-amber-700 mt-1">Activado para modificar</div>
                     @endif
                 </td>
                 <td class="px-6 py-4 text-right font-semibold">S/ {{ number_format($evento->monto, 2) }}</td>
@@ -124,6 +157,7 @@
                     @endif
                 </td>
                 <td class="px-6 py-4 text-center space-x-3">
+                    @include('seccionk.admin.partials.evento-prioridad', ['evento' => $evento])
                     <button
                         type="button"
                         class="text-amber-600 hover:text-amber-800"
@@ -141,6 +175,15 @@
                     <a href="{{ route('seccionk.admin.eventos.edit', $evento) }}" class="text-blue-600 hover:text-blue-800" title="Editar">
                         <i class="fas fa-edit"></i>
                     </a>
+                    @if($evento->fechaYaPaso())
+                        <form action="{{ route('seccionk.admin.eventos.edicion', $evento) }}" method="POST" class="inline">
+                            @csrf
+                            <input type="hidden" name="abierto" value="{{ $evento->esSoloReferencia() ? 1 : 0 }}">
+                            <button type="submit" class="text-slate-600 hover:text-slate-800" title="{{ $evento->esSoloReferencia() ? 'Activar para modificar' : 'Volver a referencia' }}">
+                                <i class="fas {{ $evento->esSoloReferencia() ? 'fa-unlock' : 'fa-lock' }}"></i>
+                            </button>
+                        </form>
+                    @endif
                     <form action="{{ route('seccionk.admin.eventos.destroy', $evento) }}" method="POST" class="inline" onsubmit="return confirm('¿Ocultar este evento?')">
                         @csrf
                         @method('DELETE')
@@ -188,7 +231,7 @@
 function abrirCierre(id, nombre, recaudado, utilizado, cerrado) {
     document.getElementById('cierre-titulo').textContent = (cerrado ? 'Actualizar uso · ' : 'Cerrar · ') + nombre;
     document.getElementById('form-cierre').action = '{{ url('seccionk/admin/eventos') }}/' + id + '/cerrar';
-    document.getElementById('cierre-monto').value = cerrado ? utilizado : recaudado;
+    document.getElementById('cierre-monto').value = cerrado ? utilizado : (Number(utilizado) > 0 ? utilizado : recaudado);
     document.getElementById('cierre-recaudado').textContent = 'Recaudado: S/ ' + Number(recaudado).toFixed(2);
     document.getElementById('modal-cierre').classList.remove('hidden');
 }

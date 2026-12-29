@@ -5,7 +5,7 @@
 
 @section('content')
 <p class="text-sm text-gray-600 mb-6">
-    Recaudado es la suma de aportes ya registrados. Utilizado es el gasto declarado al cerrar una cuota o un evento.
+    Recaudado es la suma de aportes ya registrados. Utilizado es el gasto del evento: los egresos asignados mientras está abierto, o el monto declarado al cerrarlo.
     El saldo es recaudado menos utilizado. Cerrar no cambia los pagos de las promociones.
 </p>
 
@@ -31,6 +31,11 @@
         <p class="text-xs text-gray-500 mt-1">{{ $total['abiertos'] }} aún sin declarar uso</p>
     </div>
 </div>
+
+@include('seccionk.admin.partials.fondo-movimientos', [
+    'volver' => 'declaracion',
+    'mostrarHistorial' => false,
+])
 
 @foreach([
     ['titulo' => 'Cuotas pagadas', 'filas' => $filas_cuotas, 'icono' => 'fa-calendar-check', 'totales' => $cuotas],
